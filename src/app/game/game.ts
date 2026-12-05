@@ -31,6 +31,10 @@ export class Game implements AfterViewInit {
   private accumulator = 0; // Time not yet processed by update()
   private readonly STEP = 1000 / 60; // One update every ~16.67ms (60 per second)
 
+  private best = 0; // Best score saved in this browser
+  private newBest = false; // Did this game beat the best score?
+  private audio?: AudioContext; // Created on the first tap (browsers require a user action)
+
   // Signals: used by the HTML template. Angular is zoneless, so it only
   // re-renders the template when a signal changes.
   showShare = signal(false); // Show the share button?
@@ -38,10 +42,16 @@ export class Game implements AfterViewInit {
 
   // ================= SETUP =================
 
-  // Runs once the view is ready: grab the context and start the game loop
+  // Runs once the view is ready: grab the context, load the best score, start the loop
   ngAfterViewInit() {
     this.ctx = this.canvas().nativeElement.getContext('2d')!;
     this.ctx.scale(2, 2); // Canvas is 800x1200 for sharpness; draw using 400x600 coordinates
+
+    // Load the saved best score (try/catch: storage can be blocked in private mode)
+    try {
+      this.best = Number(localStorage.getItem('howzat-best')) || 0;
+    } catch {}
+
     requestAnimationFrame(this.loop); // The browser passes the timestamp to loop()
   }
 
@@ -82,6 +92,7 @@ export class Game implements AfterViewInit {
       if (this.outPause === 0) {
         if (this.wickets >= 3) {
           this.gameOver = true;
+          this.checkBest(); // Save if it's a new best score
           this.showShare.set(true); // Show the share button
         } else {
           this.newBall();
@@ -105,9 +116,10 @@ export class Game implements AfterViewInit {
 
   // Called on every canvas click/tap
   swing() {
-    // First tap starts the game (no swing)
+    // First tap starts the game (no swing) and unlocks audio
     if (!this.started) {
       this.started = true;
+      this.audio = new AudioContext();
       return;
     }
 
@@ -140,6 +152,7 @@ export class Game implements AfterViewInit {
       // Too early or too late: a miss, no second try on this ball
       this.message = this.pick(['Swing and a miss!', 'Yeah nah 😅', 'Close one, mate!']);
       this.ballHit = true;
+      this.playSound('miss');
     }
   }
 
@@ -150,6 +163,7 @@ export class Game implements AfterViewInit {
     this.ballHit = true;
     this.ballSpeed = -8; // Negative = ball travels up
     if (runs === 4) this.shake = 15; // Shake the screen on a FOUR (~0.25s)
+    this.playSound(runs === 4 ? 'four' : 'hit');
   }
 
   // ================= BALL, OUT, RESTART =================
@@ -170,6 +184,7 @@ export class Game implements AfterViewInit {
     this.ballHit = true; // Block swings during the pause
     this.outPause = 60; // 60 updates = 1 second
     this.shake = 20; // Shake on OUT too
+    this.playSound('out');
   }
 
   // Resets everything for a new game
@@ -178,6 +193,7 @@ export class Game implements AfterViewInit {
     this.wickets = 0;
     this.message = '';
     this.gameOver = false;
+    this.newBest = false;
     this.showShare.set(false);
     this.shareLabel.set('Share your score 📤');
     this.newBall(); // Score is 0, so speed resets to 5
@@ -186,6 +202,56 @@ export class Game implements AfterViewInit {
   // Returns a random item from a list
   pick(list: string[]) {
     return list[Math.floor(Math.random() * list.length)];
+  }
+
+  // ================= BEST SCORE =================
+
+  // Called at game over: save the score if it's a new best
+  checkBest() {
+    if (this.score > this.best) {
+      this.best = this.score;
+      this.newBest = true;
+      try {
+        localStorage.setItem('howzat-best', String(this.best));
+      } catch {}
+    }
+  }
+
+  // ================= SOUND =================
+
+  // Plays one short tone. freq = pitch (Hz), duration in seconds
+  private beep(freq: number, duration: number, type: OscillatorType = 'sine') {
+    if (!this.audio) return;
+    const now = this.audio.currentTime;
+    const osc = this.audio.createOscillator(); // Makes the tone
+    const gain = this.audio.createGain(); // Controls the volume
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.2, now); // Start at 20% volume
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration); // Fade out
+    osc.connect(gain).connect(this.audio.destination); // Tone -> volume -> speakers
+    osc.start(now);
+    osc.stop(now + duration);
+  }
+
+  // Game sound effects built from tones
+  private playSound(kind: 'hit' | 'four' | 'out' | 'miss') {
+    switch (kind) {
+      case 'hit': // Short "tock" of bat on ball
+        this.beep(180, 0.08, 'square');
+        break;
+      case 'four': // Tock + rising "ta-da-daa" (notes C, E, G)
+        this.beep(180, 0.08, 'square');
+        [523, 659, 784].forEach((f, i) => setTimeout(() => this.beep(f, 0.15), 100 + i * 100));
+        break;
+      case 'out': // Sad falling "wah-wah"
+        this.beep(330, 0.25, 'sawtooth');
+        setTimeout(() => this.beep(220, 0.4, 'sawtooth'), 250);
+        break;
+      case 'miss': // Soft whoosh
+        this.beep(120, 0.1, 'triangle');
+        break;
+    }
   }
 
   // ================= SHARING =================
@@ -197,7 +263,7 @@ export class Game implements AfterViewInit {
 
     try {
       if (navigator.share) {
-        await navigator.share({ title: 'Backyard Christmas Cricket', text, url });
+        await navigator.share({ title: 'Howzat, Santa!', text, url });
       } else {
         await navigator.clipboard.writeText(`${text} ${url}`);
         this.shareLabel.set('Copied! ✅');
@@ -266,7 +332,7 @@ export class Game implements AfterViewInit {
       ctx.textAlign = 'left';
     }
 
-    // Game over overlay: dark background + final score
+    // Game over overlay: dark background, final score, best score
     if (this.gameOver) {
       ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
       ctx.fillRect(0, 0, 400, 600);
@@ -276,8 +342,10 @@ export class Game implements AfterViewInit {
       ctx.fillText('GAME OVER', 200, 260);
       ctx.font = 'bold 26px sans-serif';
       ctx.fillText(`You scored ${this.score} 🏏`, 200, 310);
+      ctx.font = 'bold 20px sans-serif';
+      ctx.fillText(this.newBest ? '🏆 New best!' : `Best: ${this.best}`, 200, 350);
       ctx.font = '18px sans-serif';
-      ctx.fillText('Tap to play again', 200, 360);
+      ctx.fillText('Tap to play again', 200, 400);
       ctx.textAlign = 'left'; // Reset, or the score text shifts next frame
     }
 
@@ -288,7 +356,7 @@ export class Game implements AfterViewInit {
       ctx.fillStyle = '#fff';
       ctx.textAlign = 'center';
       ctx.font = 'bold 30px sans-serif';
-      ctx.fillText('🎄 Backyard Cricket 🎄', 200, 230);
+      ctx.fillText('🎄 Howzat, Santa! 🎄', 200, 230);
       ctx.font = '18px sans-serif';
       ctx.fillText('Tap when the ball reaches your bat', 200, 280);
       ctx.fillText("Hit it over the fence? You're OUT! 😂", 200, 310);
