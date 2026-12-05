@@ -1,0 +1,8 @@
+<!-- Game area: 800x1200 pixels for sharpness, displayed at 400x600 via CSS.
+     Every click/tap calls swing(). -->
+<canvas #canvas width="800" height="1200" (click)="swing()"></canvas>
+
+<!-- Share button: only visible after game over -->
+@if (showShare()) {
+  <button class="share-btn" (click)="share()">{{ shareLabel() }}</button>
+}

@@ -1,0 +1,33 @@
+/* Stack the canvas and share button vertically, centred */
+:host {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding-top: 20px;
+}
+
+canvas {
+  width: 400px;     /* Display size (the canvas itself is 800x1200 for sharpness) */
+  max-width: 100%;  /* Shrink on small phones */
+  height: auto;     /* Keep the 2:3 ratio when shrunk */
+  border-radius: 12px;
+  cursor: pointer;
+  touch-action: manipulation;               /* No double-tap zoom, no tap delay */
+  user-select: none;                        /* No text selection on long press */
+  -webkit-tap-highlight-color: transparent; /* No blue flash on tap (mobile) */
+  border: 4px solid #fff;                     /* White fence around the backyard */
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5); /* Lift the game off the background */
+}
+
+/* Christmas-red pill button */
+.share-btn {
+  background: #c62828;
+  color: #fff;
+  border: none;
+  border-radius: 999px;
+  padding: 14px 28px;
+  font-size: 18px;
+  font-weight: bold;
+  cursor: pointer;
+}
