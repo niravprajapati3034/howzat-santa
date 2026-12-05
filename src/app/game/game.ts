@@ -295,6 +295,14 @@ export class Game implements AfterViewInit {
     ctx.fillStyle = '#d7b98e';
     ctx.fillRect(170, 100, 60, 450);
 
+    // Batting crease: white line showing where to hit the ball
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(155, 540);
+    ctx.lineTo(245, 540);
+    ctx.stroke();
+
     // Santa (bowler) and bat
     ctx.font = '40px serif';
     ctx.fillText('🎅', 180, 110);
