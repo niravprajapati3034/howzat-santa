@@ -16,7 +16,9 @@ export class Game implements AfterViewInit {
   private ctx!: CanvasRenderingContext2D;
 
   private ballY = 120; // Vertical position of the ball
-  private ballSpeed = 5; // Pixels per update (+ = down, - = up)
+  private ballSpeed = 5; // Vertical speed per update (+ = down, - = up)
+  private ballX = 200; // Horizontal position of the ball (200 = middle of the pitch)
+  private ballDX = 0; // Sideways speed per update (- = left, + = right)
   private score = 0; // Total runs
   private message = ''; // Feedback text (FOUR!, BOWLED!, ...)
   private ballHit = false; // Has the player already swung at this ball?
@@ -101,13 +103,14 @@ export class Game implements AfterViewInit {
       return; // Ball stays still during the pause
     }
 
-    this.ballY += this.ballSpeed; // Move the ball
+    this.ballY += this.ballSpeed; // Move up/down
+    this.ballX += this.ballDX; // Move sideways
 
     if (this.ballY > 600) {
       // Ball went past the bat = missed = OUT
       this.out(this.pick(['BOWLED! 🎯', 'Timber! 🌲', 'Santa got ya! 🎅', 'Too slow, mate!']));
-    } else if (this.ballY < 0) {
-      // A hit ball left the top of the screen = next ball
+    } else if (this.ballY < 0 || this.ballX < 0 || this.ballX > 400) {
+      // A hit ball left the screen (top or sides) = next ball
       this.newBall();
     }
   }
@@ -156,21 +159,28 @@ export class Game implements AfterViewInit {
     }
   }
 
-  // Adds runs, shows a message, and sends the ball back up
+  // Adds runs, shows a message, and sends the ball back up (and sideways)
   addRuns(runs: number, text: string) {
     this.score += runs;
     this.message = text;
     this.ballHit = true;
     this.ballSpeed = -8; // Negative = ball travels up
+
+    // Send the ball sideways: random side, harder for a FOUR
+    const side = Math.random() < 0.5 ? -1 : 1;
+    this.ballDX = side * (runs === 4 ? 7 : runs * 1.5);
+
     if (runs === 4) this.shake = 15; // Shake the screen on a FOUR (~0.25s)
     this.playSound(runs === 4 ? 'four' : 'hit');
   }
 
   // ================= BALL, OUT, RESTART =================
 
-  // Starts a new ball from Santa
+  // Starts a new ball from Santa, straight down the middle
   newBall() {
     this.ballY = 120;
+    this.ballX = 200; // Back to the middle
+    this.ballDX = 0; // Straight down again
     // Speed increases with score (+1 per 10 runs), capped at 10
     this.ballSpeed = Math.min(5 + this.score / 10, 10);
     this.ballHit = false;
@@ -181,6 +191,7 @@ export class Game implements AfterViewInit {
     this.wickets++;
     this.message = text;
     this.ballSpeed = 0; // Freeze the ball
+    this.ballDX = 0; // Freeze sideways movement too
     this.ballHit = true; // Block swings during the pause
     this.outPause = 60; // 60 updates = 1 second
     this.shake = 20; // Shake on OUT too
@@ -310,7 +321,7 @@ export class Game implements AfterViewInit {
 
     // Ball: arc(x, y, radius, startAngle, endAngle) = full circle
     ctx.beginPath();
-    ctx.arc(200, this.ballY, 8, 0, Math.PI * 2);
+    ctx.arc(this.ballX, this.ballY, 8, 0, Math.PI * 2);
     ctx.fillStyle = '#c62828';
     ctx.fill();
 
