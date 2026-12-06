@@ -142,16 +142,16 @@ export class Game implements AfterViewInit {
     }
 
     if (this.ballHit) return; // Already swung at this ball (or OUT pause)
-    if (this.swingTimer > 0) return; // Bat is still mid-swing (stops tap spamming)
+    // 👈 "if (this.swingTimer > 0) return;" vali line ahi hati, te kadhi nakhi
 
     // Sweet spot is just above the crease, where the ball "reaches the bat" visually.
     // pointerdown is instant, and players naturally tap slightly early.
     const SWEET_SPOT = 525;
     const distance = Math.abs(this.ballY - SWEET_SPOT);
 
-    // Ball still above the hit zone: practice swing, no penalty, can swing again
+    // Ball still above the hit zone: practice swing, no penalty, can swing again right away
     if (this.ballY < SWEET_SPOT - 60) {
-      this.swingTimer = 20; // Longer cooldown (~0.33s), so tap-spamming doesn't pay off
+      this.swingTimer = 10; // 👈 20 hatu, have 10: just the animation, doesn't block the next tap
       this.playSound('miss');
       return;
     }
@@ -421,7 +421,7 @@ export class Game implements AfterViewInit {
     // Tiny version label (bump it on every deploy to check phones aren't showing a cached build)
     ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
     ctx.font = '11px sans-serif';
-    ctx.fillText('v1.4', 360, 592);
+    ctx.fillText('v1.5', 360, 592);
 
     // Start overlay: title and rules before the first tap
     if (!this.started) {
