@@ -26,7 +26,9 @@ export class Game implements AfterViewInit {
   private gameOver = false; // True after 3 wickets
   private shake = 0; // Updates of screen shake remaining
   private started = false; // Has the player tapped "Tap to Start"?
-  private outPause = 0; // Updates to pause after an OUT
+  private outPause = 0; // Updates to pause after an OUT (taps ignored)
+  private waitingForTap = false; // After an OUT: wait for a tap before the next ball
+  private swingTimer = 0; // Updates left in the bat-swing animation
 
   // Fixed timestep: keeps game speed the same on 60Hz and 120Hz screens
   private lastTime = 0; // Timestamp of the previous frame
@@ -35,7 +37,7 @@ export class Game implements AfterViewInit {
 
   private best = 0; // Best score saved in this browser
   private newBest = false; // Did this game beat the best score?
-  private audio?: AudioContext; // Created on the first tap (browsers require a user action)
+  private audio?: AudioContext; // Created on the first click (browsers require a user action)
 
   // Signals: used by the HTML template. Angular is zoneless, so it only
   // re-renders the template when a signal changes.
@@ -83,10 +85,11 @@ export class Game implements AfterViewInit {
 
   // Updates game state (called 60 times per second)
   update() {
-    // Nothing moves before the start or after game over
-    if (!this.started || this.gameOver) return;
+    // Nothing moves before the start, after game over, or while waiting for a tap after an OUT
+    if (!this.started || this.gameOver || this.waitingForTap) return;
 
     if (this.shake > 0) this.shake--; // Gradually stop the shake
+    if (this.swingTimer > 0) this.swingTimer--; // Bat swings back
 
     // During the OUT pause: count down, then decide what happens next
     if (this.outPause > 0) {
@@ -97,7 +100,7 @@ export class Game implements AfterViewInit {
           this.checkBest(); // Save if it's a new best score
           this.showShare.set(true); // Show the share button
         } else {
-          this.newBall();
+          this.waitingForTap = true; // Pause is over: now wait for the player
         }
       }
       return; // Ball stays still during the pause
@@ -117,9 +120,9 @@ export class Game implements AfterViewInit {
 
   // ================= PLAYER INPUT =================
 
-  // Called on every canvas click/tap
+  // Called on every canvas tap (pointerdown)
   swing() {
-    // First tap starts the game (no swing) and unlocks audio
+    // First tap starts the game (no swing)
     if (!this.started) {
       this.started = true;
       return;
@@ -131,7 +134,19 @@ export class Game implements AfterViewInit {
       return;
     }
 
+    // After an OUT: this tap brings the next ball (no swing)
+    if (this.waitingForTap) {
+      this.waitingForTap = false;
+      this.newBall();
+      return;
+    }
+
     if (this.ballHit) return; // Already swung at this ball (or OUT pause)
+
+    // Ball still far from the bat: ignore the tap instead of counting a miss
+    if (this.ballY < 440) return;
+
+    this.swingTimer = 10; // Show the bat swinging (~0.15s)
 
     // Distance between ball and bat (y = 540). Smaller = better timing.
     const distance = Math.abs(this.ballY - 540);
@@ -151,7 +166,7 @@ export class Game implements AfterViewInit {
     } else if (distance < 45) {
       this.addRuns(1, 'Quick single');
     } else {
-      // Too early or too late: a miss, no second try on this ball
+      // Too late: a miss, no second try on this ball
       this.message = this.pick(['Swing and a miss!', 'Yeah nah 😅', 'Close one, mate!']);
       this.ballHit = true;
       this.playSound('miss');
@@ -185,7 +200,7 @@ export class Game implements AfterViewInit {
     this.ballHit = false;
   }
 
-  // Wicket lost: pause for ~1 second, then update() decides next ball or game over
+  // Wicket lost: pause ~1 second (taps ignored), then wait for a tap or game over
   out(text: string) {
     this.wickets++;
     this.message = text;
@@ -204,6 +219,7 @@ export class Game implements AfterViewInit {
     this.message = '';
     this.gameOver = false;
     this.newBest = false;
+    this.waitingForTap = false;
     this.showShare.set(false);
     this.shareLabel.set('Share your score 📤');
     this.newBall(); // Score is 0, so speed resets to 5
@@ -228,6 +244,16 @@ export class Game implements AfterViewInit {
   }
 
   // ================= SOUND =================
+
+  // iPhone only allows audio to start on a "click", not on pointerdown,
+  // so audio is unlocked here, separately from batting
+  unlockAudio() {
+    if (!this.audio) {
+      this.audio = new AudioContext();
+    } else if (this.audio.state === 'suspended') {
+      this.audio.resume(); // iOS can pause audio when the app goes to the background
+    }
+  }
 
   // Plays one short tone. freq = pitch (Hz), duration in seconds
   private beep(freq: number, duration: number, type: OscillatorType = 'sine') {
@@ -313,10 +339,22 @@ export class Game implements AfterViewInit {
     ctx.lineTo(245, 540);
     ctx.stroke();
 
-    // Santa (bowler) and bat
+    // Santa (bowler)
     ctx.font = '40px serif';
     ctx.fillText('🎅', 180, 110);
-    ctx.fillText('🏏', 180, 560);
+
+    // Bat: drawn by hand (the 🏏 emoji on iPhone includes a red ball that looks like the game ball)
+    ctx.save();
+    ctx.translate(222, 556); // Pivot point: the batter's hands
+    ctx.rotate(this.swingTimer > 0 ? -1.4 : -0.4); // Swing the bat when tapped
+    ctx.fillStyle = '#212121'; // Handle: dark grip
+    ctx.fillRect(-3, -70, 6, 22);
+    ctx.fillStyle = '#a0522d'; // Blade: darker wood, stands out on the pitch
+    ctx.fillRect(-9, -50, 18, 54);
+    ctx.strokeStyle = '#3e2723'; // Dark outline around the blade
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-9, -50, 18, 54);
+    ctx.restore();
 
     // Ball: arc(x, y, radius, startAngle, endAngle) = full circle
     ctx.beginPath();
@@ -337,16 +375,22 @@ export class Game implements AfterViewInit {
     ctx.font = 'bold 20px sans-serif';
     ctx.fillText(this.message, 15, 65);
 
-    // OUT overlay: red flash + umpire's finger
-    if (this.outPause > 0) {
-      ctx.fillStyle = 'rgba(198, 40, 40, 0.5)';
+    // OUT overlay: shown during the pause and while waiting for the next-ball tap
+    if (this.outPause > 0 || this.waitingForTap) {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
       ctx.fillRect(0, 0, 400, 600);
-      ctx.fillStyle = '#fff';
       ctx.textAlign = 'center';
-      ctx.font = 'bold 64px sans-serif';
-      ctx.fillText('☝️ OUT!', 200, 300);
+      ctx.font = '64px serif';
+      ctx.fillText('☝️', 200, 250); // Emoji on its own line (iPhone measures emoji width wrongly)
+      ctx.fillStyle = '#ff5252';
+      ctx.font = 'bold 72px sans-serif';
+      ctx.fillText('OUT!', 200, 330);
+      ctx.fillStyle = '#fff';
       ctx.font = 'bold 22px sans-serif';
-      ctx.fillText(this.message, 200, 350);
+      ctx.fillText(this.message, 200, 380);
+      if (this.waitingForTap) {
+        ctx.fillText('Tap for next ball', 200, 450);
+      }
       ctx.textAlign = 'left';
     }
 
@@ -381,16 +425,6 @@ export class Game implements AfterViewInit {
       ctx.font = 'bold 24px sans-serif';
       ctx.fillText('Tap to Start', 200, 380);
       ctx.textAlign = 'left';
-    }
-  }
-
-  // iPhone only allows audio to start on a "click", not on pointerdown,
-  // so audio is unlocked here, separately from batting
-  unlockAudio() {
-    if (!this.audio) {
-      this.audio = new AudioContext();
-    } else if (this.audio.state === 'suspended') {
-      this.audio.resume(); // iOS can pause audio when the app goes to the background
     }
   }
 }
