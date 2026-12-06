@@ -1,6 +1,6 @@
 <!-- Game area: 800x1200 pixels for sharpness, displayed at 400x600 via CSS.
      Every click/tap calls swing(). -->
-<canvas #canvas width="800" height="1200" (click)="swing()"></canvas>
+<canvas #canvas width="800" height="1200" (pointerdown)="swing()" (click)="unlockAudio()"></canvas>
 
 <!-- Share button: only visible after game over -->
 @if (showShare()) {

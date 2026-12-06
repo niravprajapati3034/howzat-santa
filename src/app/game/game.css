@@ -13,7 +13,7 @@ canvas {
   height: auto;     /* Keep the 2:3 ratio when shrunk */
   border-radius: 12px;
   cursor: pointer;
-  touch-action: manipulation;               /* No double-tap zoom, no tap delay */
+  touch-action: none;               /* No double-tap zoom, no tap delay */
   user-select: none;                        /* No text selection on long press */
   -webkit-tap-highlight-color: transparent; /* No blue flash on tap (mobile) */
   border: 4px solid #fff;                     /* White fence around the backyard */

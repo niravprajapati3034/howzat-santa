@@ -122,7 +122,6 @@ export class Game implements AfterViewInit {
     // First tap starts the game (no swing) and unlocks audio
     if (!this.started) {
       this.started = true;
-      this.audio = new AudioContext();
       return;
     }
 
@@ -382,6 +381,16 @@ export class Game implements AfterViewInit {
       ctx.font = 'bold 24px sans-serif';
       ctx.fillText('Tap to Start', 200, 380);
       ctx.textAlign = 'left';
+    }
+  }
+
+  // iPhone only allows audio to start on a "click", not on pointerdown,
+  // so audio is unlocked here, separately from batting
+  unlockAudio() {
+    if (!this.audio) {
+      this.audio = new AudioContext();
+    } else if (this.audio.state === 'suspended') {
+      this.audio.resume(); // iOS can pause audio when the app goes to the background
     }
   }
 }
