@@ -1,6 +1,6 @@
 # 🏏 Howzat, Santa! 🎅
 
-**Santa's bowling in an Aussie backyard. Tap to bat, chase your best score, but hit it over the fence and you're OUT!**
+**Santa's bowling in the backyard. Tap to bat, chase your best score, but hit it over the fence and you're OUT!**
 
 A quick Christmas cricket game for the browser, built with Angular and the HTML Canvas API. No sign-up, no downloads: it works on desktop and mobile.
 
@@ -16,13 +16,13 @@ A quick Christmas cricket game for the browser, built with Angular and the HTML 
 2. Tap when the ball reaches your **bat** by the white crease.
 3. The better your timing, the more runs you score:
 
-| Timing | Result |
-| --- | --- |
-| Perfect | **FOUR!** 🔥 (but sometimes it goes over the fence: *"Into Gary's pool!"* and you're OUT 😂) |
-| Good | 2 runs |
-| Close | 1 run |
-| Too early | Practice swing: no penalty, swing again |
-| Too late | The ball gets past you: **BOWLED!** |
+| Timing    | Result                                                                                       |
+| --------- | -------------------------------------------------------------------------------------------- |
+| Perfect   | **FOUR!** 🔥 (but sometimes it goes over the fence: _"Into Gary's pool!"_ and you're OUT 😂) |
+| Good      | 2 runs                                                                                       |
+| Close     | 1 run                                                                                        |
+| Too early | Practice swing: no penalty, swing again                                                      |
+| Too late  | The ball gets past you: **BOWLED!**                                                          |
 
 You have **3 wickets**. After each OUT, tap when you're ready for the next ball. The ball gets faster as your score goes up. Beat your best score, then share it and challenge your mates.
 
@@ -30,7 +30,7 @@ You have **3 wickets**. After each OUT, tap when you're ready for the next ball.
 
 ## Features
 
-- 🎯 **Timing-based batting** with an Aussie backyard twist: *over the fence is OUT*
+- 🎯 **Timing-based batting** with an Aussie backyard twist: _over the fence is OUT_
 - 🏏 **Every tap swings the bat**, so you always see your tap register
 - 📈 **Rising difficulty**: ball speed increases with your score
 - ☝️ **OUT moment**: screen shake, the umpire's finger, then "Tap for next ball"
