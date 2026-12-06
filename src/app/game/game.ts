@@ -144,19 +144,21 @@ export class Game implements AfterViewInit {
     if (this.ballHit) return; // Already swung at this ball (or OUT pause)
     if (this.swingTimer > 0) return; // Bat is still mid-swing (stops tap spamming)
 
-    // Every tap swings the bat, so the player always sees a response
-    this.swingTimer = 10;
+    // Sweet spot is just above the crease, where the ball "reaches the bat" visually.
+    // pointerdown is instant, and players naturally tap slightly early.
+    const SWEET_SPOT = 525;
+    const distance = Math.abs(this.ballY - SWEET_SPOT);
 
-    // Ball still far away: just a practice swing, no penalty, can swing again
-    if (this.ballY < 440) {
+    // Ball still above the hit zone: practice swing, no penalty, can swing again
+    if (this.ballY < SWEET_SPOT - 60) {
+      this.swingTimer = 20; // Longer cooldown (~0.33s), so tap-spamming doesn't pay off
       this.playSound('miss');
       return;
     }
 
-    // Distance between ball and bat (y = 540). Smaller = better timing.
-    const distance = Math.abs(this.ballY - 540);
+    this.swingTimer = 10; // Real swing (~0.15s)
 
-    if (distance < 15) {
+    if (distance < 18) {
       // Perfect timing, but a 20% chance it goes over the fence = OUT (Aussie rule)
       if (Math.random() < 0.2) {
         this.out("Into Gary's pool! 😂");
@@ -166,13 +168,13 @@ export class Game implements AfterViewInit {
         4,
         this.pick(['FOUR! 🔥', 'Cracking shot, mate!', "Santa's not happy 🎅", 'Smashed it! 🏏']),
       );
-    } else if (distance < 30) {
+    } else if (distance < 35) {
       this.addRuns(2, 'Two runs!');
-    } else if (distance < 55) {
+    } else if (distance < 60) {
       this.addRuns(1, 'Quick single');
     } else {
-      // Ball was close but timing was off: a real miss, no second try on this ball
-      this.message = this.pick(['Swing and a miss!', 'Yeah nah 😅', 'Close one, mate!']);
+      // Ball already past the bat: too late, no second try on this ball
+      this.message = this.pick(['Swing and a miss!', 'Yeah nah 😅', 'Too late, mate!']);
       this.ballHit = true;
       this.playSound('miss');
     }
