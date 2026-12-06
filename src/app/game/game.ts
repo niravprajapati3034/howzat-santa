@@ -418,6 +418,11 @@ export class Game implements AfterViewInit {
       ctx.textAlign = 'left'; // Reset, or the score text shifts next frame
     }
 
+    // Tiny version label (bump it on every deploy to check phones aren't showing a cached build)
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+    ctx.font = '11px sans-serif';
+    ctx.fillText('v1.4', 360, 592);
+
     // Start overlay: title and rules before the first tap
     if (!this.started) {
       ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
